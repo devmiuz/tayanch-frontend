@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Room from "./pages/Room";
 import Vacancies from "./pages/Vacancies";
+import Applications from "./pages/Applications";
 
 export default function App() {
   return (
@@ -30,6 +31,14 @@ export default function App() {
         element={
           <RequireAuth>
             <Vacancies />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/applications"
+        element={
+          <RequireAuth>
+            <Applications />
           </RequireAuth>
         }
       />

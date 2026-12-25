@@ -69,7 +69,7 @@ async function setRange(page, value) {
   await page.getByRole("button", { name: "Kirish" }).click();
 
   // 2) Dashboard / candidate-request queue — 2.20, 2.8, 2.21, 3.3 (same screen)
-  await page.getByRole("heading", { name: "Mock suhbat so'rovlari" }).waitFor({ timeout: 15000 });
+  await page.getByRole("heading", { name: "Sinov intervyusi so'rovlari" }).waitFor({ timeout: 15000 });
   await page.waitForTimeout(900); // let the queue load
   const dash = await page.screenshot({ fullPage: true });
   for (const n of ["2.20-rasm.png", "2.8-rasm.png", "2.21-rasm.png", "3.3-rasm.png"]) {
@@ -103,7 +103,7 @@ async function setRange(page, value) {
   await page.getByRole("heading", { name: "Yangi vakansiya" }).waitFor({ timeout: 5000 });
   await page.getByLabel("Lavozim").fill("DevSecOps muhandisi");
   await page.getByLabel("Kompaniya").fill("Tayanch Tech");
-  await page.getByLabel("Maosh").fill("20 000 000 UZS");
+  await page.getByLabel("Maosh").fill("20000000");
   await page.getByLabel("Kategoriya").selectOption("Kiberxavfsizlik");
   await page.getByLabel("Daraja").selectOption("Middle");
   await page.getByLabel("Teglar (vergul bilan)").fill("CI/CD, SAST, DAST");

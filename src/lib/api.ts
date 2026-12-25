@@ -1,5 +1,5 @@
 import type {
-  AcceptResponse, AuthResponse, InterviewRequest, SimpleStatus, Vacancy, VacancyInput,
+  AcceptResponse, Application, AuthResponse, InterviewRequest, SimpleStatus, Vacancy, VacancyInput,
 } from "../types";
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || "http://localhost:8000";
@@ -21,7 +21,8 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown, auth = true): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isFile = body instanceof FormData;      // the browser sets the multipart header itself
+  if (body !== undefined && !isFile) headers["Content-Type"] = "application/json";
   const tok = tokenStore.get();
   if (auth && tok) headers["Authorization"] = "Bearer " + tok;
 
@@ -30,7 +31,7 @@ async function request<T>(method: string, path: string, body?: unknown, auth = t
     resp = await fetch(BASE + path, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFile ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     // Connection refused / offline — the backend is almost certainly not running.
@@ -41,10 +42,21 @@ async function request<T>(method: string, path: string, body?: unknown, auth = t
   if (!resp.ok) {
     if (resp.status === 401) tokenStore.clear();
     // FastAPI HTTPException -> {detail}; custom guards -> {message}.
-    const msg = data?.detail || data?.message || resp.statusText;
+    // Validation errors (422) -> {detail: [{msg}, ...]}.
+    const detail = Array.isArray(data?.detail)
+      ? data.detail.map((d: { msg: string }) => d.msg.replace("Value error, ", "")).join(". ")
+      : data?.detail;
+    const msg = detail || data?.message || resp.statusText;
     throw new ApiError(resp.status, msg);
   }
   return data as T;
+}
+
+/** Files need the token too, so they are fetched and shown through an object URL. */
+export async function fetchFile(path: string): Promise<string> {
+  const resp = await fetch(BASE + path, { headers: { Authorization: "Bearer " + tokenStore.get() } });
+  if (!resp.ok) throw new ApiError(resp.status, "Faylni yuklab bo'lmadi");
+  return URL.createObjectURL(await resp.blob());
 }
 
 export const api = {
@@ -64,4 +76,15 @@ export const api = {
     request<Vacancy>("PUT", `/api/v1/interviewer/vacancies/${id}`, v),
   deleteVacancy: (id: string) =>
     request<SimpleStatus>("DELETE", `/api/v1/interviewer/vacancies/${id}`),
+  uploadLogo: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Vacancy>("PUT", `/api/v1/interviewer/vacancies/${id}/logo`, form);
+  },
+
+  // Applications to the employer's own vacancies
+  applications: () => request<Application[]>("GET", "/api/v1/interviewer/applications"),
+  decideApplication: (id: string, decision: "accept" | "reject") =>
+    request<SimpleStatus>("POST", `/api/v1/interviewer/applications/${id}/${decision}`),
+  applicationResume: (id: string) => fetchFile(`/api/v1/interviewer/applications/${id}/resume`),
 };

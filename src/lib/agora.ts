@@ -32,6 +32,8 @@ export interface JoinOptions {
   uid: number;
   localEl: HTMLElement;
   remoteEl: HTMLElement;
+  /** The candidate entered or left the room. */
+  onPeer: (present: boolean) => void;
 }
 
 export interface AgoraHandles {
@@ -49,6 +51,9 @@ export async function joinChannel(opts: JoinOptions): Promise<AgoraHandles> {
     if (mediaType === "video") user.videoTrack?.play(opts.remoteEl);
     if (mediaType === "audio") user.audioTrack?.play();
   });
+
+  client.on("user-joined", () => opts.onPeer(true));
+  client.on("user-left", () => opts.onPeer(false));
 
   await client.join(opts.appId, opts.channel, opts.token, opts.uid);
   const [micTrack, camTrack] = await AgoraRTC.createMicrophoneAndCameraTracks();

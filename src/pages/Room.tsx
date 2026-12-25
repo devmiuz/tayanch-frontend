@@ -37,6 +37,7 @@ export default function Room() {
     if (!data || isDev) return;
     let handles: AgoraHandles | null = null;
     let cancelled = false;
+    let peerHere = false;
     (async () => {
       try {
         handles = await joinChannel({
@@ -46,9 +47,13 @@ export default function Room() {
           uid: data.uid,
           localEl: localRef.current!,
           remoteEl: remoteRef.current!,
+          onPeer: (present) => {
+            peerHere = present;
+            setVideoNote(present ? "" : "Nomzod xonadan chiqdi");
+          },
         });
         if (cancelled) await handles.leave();
-        else setVideoNote("");
+        else if (!peerHere) setVideoNote("Nomzod ulanishi kutilmoqda...");
       } catch (e) {
         if (!cancelled) setVideoNote(e instanceof Error ? e.message : "Video ulanmadi");
       }
@@ -152,7 +157,7 @@ export default function Room() {
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
             <h3 className="mb-3 font-semibold">Baholash</h3>
             <label className="mb-1 flex items-center justify-between text-sm text-slate-400">
-              <span>Suhbat bali</span>
+              <span>Intervyu bali</span>
               <span className="font-mono text-lg text-brand">{score}</span>
             </label>
             <input

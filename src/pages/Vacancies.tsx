@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, fetchFile } from "../lib/api";
 import { useAuth } from "../auth";
 import type { Vacancy } from "../types";
 
@@ -29,7 +29,7 @@ const EMPTY: FormState = {
 
 function toForm(v: Vacancy): FormState {
   return {
-    title: v.title, company: v.company, salary: v.salary, location: v.location,
+    title: v.title, company: v.company, salary: String(v.salary), location: v.location,
     type: v.type, category: v.category, level: v.level,
     tags: v.tags.join(", "), description: v.description, requirements: v.requirements.join(", "),
   };
@@ -38,6 +38,8 @@ function toForm(v: Vacancy): FormState {
 export default function Vacancies() {
   const [rows, setRows] = useState<Vacancy[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [logo, setLogo] = useState<File | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vacancy | null>(null);
@@ -64,15 +66,19 @@ export default function Vacancies() {
 
   const openCreate = () => {
     setEditId(null);
+    setNotice(null);
     setForm({ ...EMPTY });
   };
   const openEdit = (v: Vacancy) => {
     setEditId(v.id);
+    setNotice(null);
     setForm(toForm(v));
   };
   const closeForm = () => {
     setForm(null);
     setEditId(null);
+    setLogo(null);
+    setError(null);
   };
   const change = (k: keyof FormState, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
@@ -81,17 +87,19 @@ export default function Vacancies() {
     if (!form) return;
     setBusy(true);
     const payload = {
-      title: form.title, company: form.company, salary: form.salary, location: form.location,
+      title: form.title, company: form.company, salary: Number(form.salary), location: form.location,
       type: form.type, category: form.category, level: form.level,
       tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
       description: form.description,
       requirements: form.requirements.split(",").map((s) => s.trim()).filter(Boolean),
     };
     try {
-      if (editId) await api.updateVacancy(editId, payload);
-      else await api.createVacancy(payload);
+      const saved = editId ? await api.updateVacancy(editId, payload) : await api.createVacancy(payload);
+      setEditId(saved.id); // if the logo is refused, saving again must not create a second vacancy
+      if (logo) await api.uploadLogo(saved.id, logo);
       closeForm();
       await load();
+      setNotice(editId ? "Maʼlumotlar muvaffaqiyatli tahrirlandi" : "Vakansiya muvaffaqiyatli eʼlon qilindi");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Saqlashda xatolik");
     } finally {
@@ -106,6 +114,7 @@ export default function Vacancies() {
       await api.deleteVacancy(deleteTarget.id);
       setDeleteTarget(null);
       await load();
+      setNotice("Vakansiya muvaffaqiyatli oʻchirildi");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "O'chirishda xatolik");
     } finally {
@@ -122,12 +131,14 @@ export default function Vacancies() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => nav("/")} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Navbat</button>
+          <button onClick={() => nav("/applications")} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Arizalar</button>
           <button onClick={openCreate} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-dark">Yangi vakansiya</button>
           <button onClick={logout} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Chiqish</button>
         </div>
       </header>
 
-      {error && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+      {notice && <p role="status" className="mb-4 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-400">{notice}</p>}
+      {error && !form && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
 
       <div className="overflow-hidden rounded-2xl border border-slate-800">
         <table className="w-full text-left text-sm">
@@ -148,10 +159,12 @@ export default function Vacancies() {
             {rows.map((v) => (
               <tr key={v.id} className="hover:bg-slate-900/40">
                 <td className="px-4 py-3 font-medium">{v.title}</td>
-                <td className="px-4 py-3 text-slate-300">{v.company}</td>
+                <td className="px-4 py-3 text-slate-300">
+                  <span className="flex items-center gap-2"><Logo url={v.logo_url} />{v.company}</span>
+                </td>
                 <td className="px-4 py-3 text-slate-300">{v.category}</td>
                 <td className="px-4 py-3 text-slate-300">{v.level}</td>
-                <td className="px-4 py-3 text-slate-300">{v.salary}</td>
+                <td className="px-4 py-3 text-slate-300">{v.salary.toLocaleString("ru-RU")} UZS</td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-2">
                     <button onClick={() => openEdit(v)} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800">Tahrirlash</button>
@@ -170,10 +183,10 @@ export default function Vacancies() {
           <form onSubmit={submit} className="my-6 w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
             <h2 className="mb-4 text-lg font-semibold">{editId ? "Vakansiyani tahrirlash" : "Yangi vakansiya"}</h2>
             <div className="grid grid-cols-2 gap-3">
-              <Field id="title" label="Lavozim" value={form.title} onChange={(v) => change("title", v)} className="col-span-2" />
-              <Field id="company" label="Kompaniya" value={form.company} onChange={(v) => change("company", v)} />
-              <Field id="salary" label="Maosh" value={form.salary} onChange={(v) => change("salary", v)} />
-              <Field id="location" label="Manzil" value={form.location} onChange={(v) => change("location", v)} />
+              <Field id="title" required label="Lavozim" value={form.title} onChange={(v) => change("title", v)} className="col-span-2" />
+              <Field id="company" required label="Kompaniya" value={form.company} onChange={(v) => change("company", v)} />
+              <Field id="salary" required type="number" label="Maosh (UZS)" value={form.salary} onChange={(v) => change("salary", v)} />
+              <Field id="location" required label="Manzil" value={form.location} onChange={(v) => change("location", v)} />
               <Select id="type" label="Bandlik turi" value={form.type} options={TYPES} onChange={(v) => change("type", v)} />
               <Select id="category" label="Kategoriya" value={form.category} options={CATEGORIES} onChange={(v) => change("category", v)} />
               <Select id="level" label="Daraja" value={form.level} options={LEVELS} onChange={(v) => change("level", v)} />
@@ -186,8 +199,17 @@ export default function Vacancies() {
                   className="w-full resize-none rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </div>
-              <Field id="requirements" label="Talablar (vergul bilan)" value={form.requirements} onChange={(v) => change("requirements", v)} className="col-span-2" />
+              <Field id="requirements" required label="Talablar (vergul bilan)" value={form.requirements} onChange={(v) => change("requirements", v)} className="col-span-2" />
+              <div className="col-span-2">
+                <label htmlFor="logo" className="mb-1 block text-sm text-slate-400">Korxona logotipi (PNG, JPG yoki WebP, 2 MB gacha)</label>
+                <input
+                  id="logo" type="file" accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => setLogo(e.target.files?.[0] ?? null)}
+                  className="w-full text-sm text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-slate-200"
+                />
+              </div>
             </div>
+            {error && <p role="alert" className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={closeForm} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800">Bekor qilish</button>
               <button type="submit" disabled={busy} className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50">Saqlash</button>
@@ -215,14 +237,35 @@ export default function Vacancies() {
   );
 }
 
-function Field({ id, label, value, onChange, className = "" }: {
+function Logo({ url }: { url: string | null }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let objectUrl: string | null = null;
+    let active = true;
+    fetchFile(url).then((u) => {
+      objectUrl = u;
+      if (active) setSrc(u);
+      else URL.revokeObjectURL(u);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      setSrc(null);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+  return src ? <img src={src} alt="" className="h-6 w-6 rounded object-contain" /> : null;
+}
+
+function Field({ id, label, value, onChange, className = "", type = "text", required = false }: {
   id: string; label: string; value: string; onChange: (v: string) => void; className?: string;
+  type?: "text" | "number"; required?: boolean;
 }) {
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1 block text-sm text-slate-400">{label}</label>
       <input
-        id={id} value={value} onChange={(e) => onChange(e.target.value)}
+        id={id} type={type} required={required} value={value} onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-brand"
       />
     </div>

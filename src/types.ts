@@ -36,7 +36,7 @@ export interface Vacancy {
   id: string;
   title: string;
   company: string;
-  salary: string;
+  salary: number;
   location: string;
   type: string;
   category: string;
@@ -44,6 +44,7 @@ export interface Vacancy {
   tags: string[];
   description: string;
   requirements: string[];
+  logo_url: string | null;
   posted_at: string;
   is_applied: boolean;
 }
@@ -51,7 +52,7 @@ export interface Vacancy {
 export interface VacancyInput {
   title: string;
   company: string;
-  salary: string;
+  salary: number;
   location: string;
   type: string;
   category: string;
@@ -59,4 +60,16 @@ export interface VacancyInput {
   tags: string[];
   description: string;
   requirements: string[];
+}
+
+export interface Application {
+  id: string;
+  vacancy_title: string;
+  candidate_name: string;
+  major: string;
+  candidate_level: string;
+  aggregate_score: number;
+  resume_filename: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
+  applied_at: string;
 }

@@ -58,7 +58,7 @@ chk("valid input → submit enabled", await submit.isEnabled());
 const loginP = page.waitForResponse((r) => r.url().includes("/interviewer/login"));
 await submit.click();
 chk("login API 200", (await loginP).status() === 200);
-await page.getByRole("heading", { name: "Mock suhbat so'rovlari" }).waitFor({ timeout: 10000 });
+await page.getByRole("heading", { name: "Sinov intervyusi so'rovlari" }).waitFor({ timeout: 10000 });
 await page.waitForTimeout(700);
 chk("dashboard queue = 4", (await rows(page)) === 4, `(${await rows(page)})`);
 
@@ -74,7 +74,7 @@ await page.getByRole("heading", { name: "Baholash xonasi" }).waitFor({ timeout: 
 const scoreP = page.waitForResponse((r) => r.url().includes("/score"));
 await page.getByRole("button", { name: "Bahoni yuborish" }).click();
 chk("score API 200", (await scoreP).status() === 200);
-await page.getByRole("heading", { name: "Mock suhbat so'rovlari" }).waitFor({ timeout: 10000 });
+await page.getByRole("heading", { name: "Sinov intervyusi so'rovlari" }).waitFor({ timeout: 10000 });
 await page.waitForTimeout(700);
 chk("queue = 3 (completed dropped)", (await rows(page)) === 3, `(${await rows(page)})`);
 
@@ -97,6 +97,12 @@ chk("6 seed vacancies", (await rows(page)) === 6, `(${await rows(page)})`);
 await page.getByRole("button", { name: "Yangi vakansiya" }).click();
 await page.getByLabel("Lavozim").fill("E2E Test Lavozim");
 await page.getByLabel("Kompaniya").fill("E2E Co");
+await page.getByLabel("Talablar").fill("E2E");
+await page.getByLabel("Maosh").fill("-5");
+const badP = page.waitForResponse((r) => r.url().includes("/interviewer/vacancies") && r.request().method() === "POST");
+await page.getByRole("button", { name: "Saqlash" }).click();
+chk("negative salary 422", (await badP).status() === 422);
+await page.getByLabel("Maosh").fill("5000000");
 const createP = page.waitForResponse((r) => r.url().includes("/interviewer/vacancies") && r.request().method() === "POST");
 await page.getByRole("button", { name: "Saqlash" }).click();
 chk("create vacancy 201", (await createP).status() === 201);
@@ -105,7 +111,7 @@ chk("7 vacancies after create", (await rows(page)) === 7, `(${await rows(page)})
 
 // edit
 await page.getByRole("button", { name: "Tahrirlash" }).first().click();
-await page.getByLabel("Maosh").fill("999 UZS");
+await page.getByLabel("Maosh").fill("9990000");
 const editP = page.waitForResponse((r) => r.url().includes("/interviewer/vacancies/") && r.request().method() === "PUT");
 await page.getByRole("button", { name: "Saqlash" }).click();
 chk("edit vacancy 200 (PUT)", (await editP).status() === 200);

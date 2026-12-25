@@ -62,10 +62,11 @@ export default function Dashboard() {
     <div className="mx-auto max-w-5xl px-4 py-8">
       <header className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Mock suhbat so'rovlari</h1>
+          <h1 className="text-2xl font-bold">Sinov intervyusi so'rovlari</h1>
           <p className="text-sm text-slate-400">Jonli navbat · har 5 soniyada yangilanadi</p>
         </div>
         <div className="flex items-center gap-2">
+          <button onClick={() => nav("/applications")} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Arizalar</button>
           <button onClick={() => nav("/vacancies")} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">
             Vakansiyalar
           </button>
