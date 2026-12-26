@@ -13,7 +13,7 @@ export interface InterviewRequest {
   learning_score: number;
   interview_score: number;
   candidate_level: string;
-  focus_time: string;
+  average_answer_sec: number | null;
   status: string;
   requested_at: string;
 }
@@ -72,4 +72,41 @@ export interface Application {
   resume_filename: string;
   status: "PENDING" | "ACCEPTED" | "REJECTED";
   applied_at: string;
+}
+
+export interface FraudEvent {
+  id: string;
+  rule: string;
+  title: string;
+  detail: string;
+  score: number;
+  status: "NEW" | "CONFIRMED" | "DISMISSED";
+  user_id: string | null;
+  user_name: string | null;
+  user_risk: number;
+  blocked: boolean;
+  ip: string;
+  device: string;
+  owner_answer: "" | "MINE" | "NOT_MINE";
+  created_at: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  subject: string;
+  target: string;
+  old: string;
+  new: string;
+  ip: string;
+  created_at: string;
+}
+
+export interface QuestionReport {
+  question_id: string;
+  question: string;
+  reason: string;
+  user_name: string;
+  created_at: string;
 }

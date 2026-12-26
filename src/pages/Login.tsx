@@ -2,12 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError, tokenStore } from "../lib/api";
 import { useAuth } from "../auth";
-
-// Uzbek mobile numbers: a fixed +998 country code + 9 national digits,
-// displayed grouped as  91 123 45 67  (2-3-2-2).
-function formatNational(d: string): string {
-  return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(" ");
-}
+import { formatNational, nationalDigits } from "../lib/phone";
 
 export default function Login() {
   const [nat, setNat] = useState("900000000"); // national part only; +998 is fixed
@@ -24,9 +19,7 @@ export default function Login() {
   const canSubmit = phoneValid && passwordValid && !loading;
 
   const onPhone = (e: ChangeEvent<HTMLInputElement>) => {
-    let d = e.target.value.replace(/\D/g, "");
-    if (d.length > 9 && d.startsWith("998")) d = d.slice(3); // tolerate a pasted full number
-    setNat(d.slice(0, 9));
+    setNat(nationalDigits(e.target.value));
   };
 
   const submit = async (e: FormEvent) => {

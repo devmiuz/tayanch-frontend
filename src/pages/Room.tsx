@@ -148,7 +148,7 @@ export default function Room() {
             <p className="text-sm text-slate-400">{c.major}</p>
             <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
               <Stat label="Daraja" value={c.candidate_level} />
-              <Stat label="Diqqat vaqti" value={c.focus_time} />
+              <Stat label="Javob vaqti (o'rtacha)" value={c.average_answer_sec === null ? "—" : `${c.average_answer_sec} s`} />
               <Stat label="O'quv bali" value={String(c.learning_score)} />
               <Stat label="Umumiy bal" value={String(c.aggregate_score)} />
             </dl>

@@ -1,5 +1,5 @@
 import type {
-  AcceptResponse, Application, AuthResponse, InterviewRequest, SimpleStatus, Vacancy, VacancyInput,
+  AcceptResponse, Application, AuditEntry, AuthResponse, FraudEvent, InterviewRequest, QuestionReport, SimpleStatus, Vacancy, VacancyInput,
 } from "../types";
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || "http://localhost:8000";
@@ -10,6 +10,16 @@ export const tokenStore = {
   set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
+
+/** Which pages to show. The server checks the role of every request itself. */
+export function isAdmin(): boolean {
+  try {
+    const payload = tokenStore.get()!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).role === "ADMIN";
+  } catch {
+    return false;
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -62,6 +72,11 @@ export async function fetchFile(path: string): Promise<string> {
 export const api = {
   login: (phone_number: string, password: string) =>
     request<AuthResponse>("POST", "/api/v1/interviewer/login", { phone_number, password }, false),
+  logout: (token: string) => request<SimpleStatus>("POST", "/api/v1/interviewer/logout", { token }, false),
+  requestDeletion: (phone_number: string) =>
+    request<SimpleStatus>("POST", "/api/v1/account-deletion/request", { phone_number }, false),
+  confirmDeletion: (phone_number: string, code: string) =>
+    request<SimpleStatus>("POST", "/api/v1/account-deletion/confirm", { phone_number, code }, false),
   requests: () => request<InterviewRequest[]>("GET", "/api/v1/interviewer/requests"),
   accept: (id: string) => request<AcceptResponse>("POST", `/api/v1/interviewer/requests/${id}/accept`),
   reject: (id: string) => request<SimpleStatus>("POST", `/api/v1/interviewer/requests/${id}/reject`),
@@ -86,5 +101,14 @@ export const api = {
   applications: () => request<Application[]>("GET", "/api/v1/interviewer/applications"),
   decideApplication: (id: string, decision: "accept" | "reject") =>
     request<SimpleStatus>("POST", `/api/v1/interviewer/applications/${id}/${decision}`),
+  // Administrator
+  fraudEvents: () => request<FraudEvent[]>("GET", "/api/v1/admin/fraud"),
+  reviewFraud: (id: string, verdict: "confirm" | "dismiss") =>
+    request<SimpleStatus>("POST", `/api/v1/admin/fraud/${id}/${verdict}`),
+  setBlocked: (userId: string, blocked: boolean) =>
+    request<SimpleStatus>("POST", `/api/v1/admin/users/${userId}/${blocked ? "block" : "unblock"}`),
+  auditLog: () => request<AuditEntry[]>("GET", "/api/v1/admin/audit"),
+  questionReports: () => request<QuestionReport[]>("GET", "/api/v1/admin/reports"),
+
   applicationResume: (id: string) => fetchFile(`/api/v1/interviewer/applications/${id}/resume`),
 };
